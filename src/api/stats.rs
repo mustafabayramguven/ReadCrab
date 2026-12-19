@@ -18,6 +18,7 @@ use crate::{
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/stats", get(get_stats))
+        .route("/api/integrations/reading", get(reading_summary))
         .route("/api/stats/heatmap", get(get_heatmap))
         .route("/api/goal", put(put_goal))
 }
@@ -174,13 +175,51 @@ async fn get_stats(
     State(state): State<AppState>,
     Query(query): Query<StatsQuery>,
 ) -> Result<Json<StatsRes>, AppError> {
+    stats_for(state, query, user.id).await
+}
+
+// This key grants only the configured account's aggregate statistics.
+async fn reading_summary(
+    State(state): State<AppState>,
+    Query(query): Query<StatsQuery>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<StatsRes>, AppError> {
+    use crate::auth::token_hash;
+    let key = std::env::var("READCRAB_STATS_TOKEN").unwrap_or_default();
+    let supplied = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .ok_or(AppError::Unauthorized)?;
+    if key.trim().len() < 32 || token_hash(supplied) != token_hash(&key) {
+        return Err(AppError::Unauthorized);
+    }
+    let name = std::env::var("READCRAB_STATS_USER").map_err(|_| AppError::Forbidden)?;
+    let id = state
+        .db
+        .run(move |conn| {
+            Ok(conn
+                .query_row("SELECT id FROM users WHERE username = ?1", [name], |r| {
+                    r.get::<_, i64>(0)
+                })
+                .optional()?)
+        })
+        .await?
+        .ok_or(AppError::Forbidden)?;
+    stats_for(state, query, id).await
+}
+
+async fn stats_for(
+    state: AppState,
+    query: StatsQuery,
+    user_id: i64,
+) -> Result<Json<StatsRes>, AppError> {
     let Some(today_str) = query.today else {
         return Err(AppError::BadRequest("today parametresi zorunludur."));
     };
     let (year, month, day) = parse_local_date(&today_str)?;
     let today_days = days_from_civil(year, month, day);
 
-    let user_id = user.id;
     let res = state
         .db
         .run(move |conn| {

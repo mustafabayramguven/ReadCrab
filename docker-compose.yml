@@ -2,6 +2,9 @@ services:
   readcrab:
     image: ghcr.io/mustafabayramguven/readcrab:latest
     ports: ["3435:3435"]
+    environment:
+      READCRAB_STATS_USER: ${READCRAB_STATS_USER:-}
+      READCRAB_STATS_TOKEN: ${READCRAB_STATS_TOKEN:-}
     volumes:
       - ./books:/books:ro
       - readcrab-data:/data

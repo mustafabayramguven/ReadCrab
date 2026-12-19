@@ -46,6 +46,22 @@ Veritabanı ilk açılışta otomatik olarak yeni şemaya geçer (`user_version`
 | `TRUSTED_PROXIES` | boş | Ters vekilin adresi/ağı, virgülle (ör. `172.16.0.0/12`). Giriş hız sınırı yalnız bu adreslerden gelen isteklerde `X-Forwarded-For`'daki gerçek istemci IP'sini kullanır; boşsa vekil arkasında tüm istemciler tek IP sayılır ve 20 hatalı giriş herkesi 15 dk kilitler |
 | `RUST_LOG` | `info` | tracing filtresi |
 
+## MindCrab okuma paneli
+
+İsteğe bağlı bağlantı varsayılan olarak kapalıdır. ReadCrab sunucusunda
+`READCRAB_STATS_USER` değerini paylaşılacak hesabın kullanıcı adına ayarlayın.
+`openssl rand -hex 32` ile ayrı bir anahtar üretip iki sunucuda da
+`READCRAB_STATS_TOKEN` olarak tanımlayın. MindCrab tarafında ayrıca
+`READCRAB_URL` değerini ReadCrab sunucusunun adresine ayarlayın.
+Anahtarı Git'e kaydetmeyin. İki sunucuyu da yeniden başlatın.
+
+`GET /api/integrations/reading?today=YYYY-MM-DD` yalnızca bu anahtarı
+`Authorization: Bearer` başlığında kabul eder. Seçilen hesabın istatistik
+özetini ve belirtilen tarihle biten 30 günü döndürür. Kitap adlarını,
+notları veya oturum bilgilerini paylaşmaz. MindCrab'e giriş yapabilen
+herkes bu paneli görebilir. Bağlantıyı kesmek için ReadCrab'den anahtarı
+kaldırıp hizmeti yeniden başlatın.
+
 ## Notlar
 
 - HTTPS arkasında çalıştırıyorsanız `COOKIE_SECURE=1` kullanın.
